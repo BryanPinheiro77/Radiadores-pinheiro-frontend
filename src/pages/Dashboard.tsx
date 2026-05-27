@@ -178,17 +178,22 @@ export default function Dashboard() {
         <div className="bg-[#0d0f18] border border-white/10 rounded-xl p-4">
           <h2 className="text-white/60 text-sm font-medium mb-3">Mais vendidos</h2>
 
-          {report?.bestSellingProducts.length === 0 ? (
+          {report?.bestSellingItems.length === 0 ? (
             <p className="text-white/20 text-sm">Nenhuma venda no período</p>
           ) : (
             <div className="flex flex-col gap-2">
-              {report?.bestSellingProducts.slice(0, 5).map(product => (
-                <div key={product.productId} className="flex items-center justify-between">
-                  <span className="text-white/70 text-sm truncate max-w-[60%]">
-                    {product.productName}
-                  </span>
+              {report?.bestSellingItems.slice(0, 5).map(item => (
+                <div key={item.itemKey} className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-white/70 text-sm truncate max-w-[60%]">
+                      {item.itemName}
+                    </span>
+                    <span className="text-white/20 text-[11px]">
+                      {item.itemType === 'PRODUCT' ? 'Produto' : 'Serviço'}
+                    </span>
+                  </div>
                   <span className="text-white/40 text-xs">
-                    {product.totalQuantitySold} un
+                    {item.totalQuantitySold} un
                   </span>
                 </div>
               ))}
@@ -221,33 +226,37 @@ export default function Dashboard() {
       <div className="bg-[#0d0f18] border border-white/10 rounded-xl p-4">
         <h2 className="text-white/60 text-sm font-medium mb-3">Mais lucrativos</h2>
 
-        {report?.mostProfitableProducts.length === 0 ? (
+        {report?.mostProfitableItems.length === 0 ? (
           <p className="text-white/20 text-sm">Nenhuma venda no período</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-white/20 text-xs">
-                  <th className="text-left pb-2 font-normal">Produto</th>
+                  <th className="text-left pb-2 font-normal">Item</th>
+                  <th className="text-left pb-2 font-normal hidden md:table-cell">Tipo</th>
                   <th className="text-right pb-2 font-normal">Qtd</th>
                   <th className="text-right pb-2 font-normal hidden md:table-cell">Receita</th>
                   <th className="text-right pb-2 font-normal">Lucro</th>
                 </tr>
               </thead>
               <tbody>
-                {report?.mostProfitableProducts.slice(0, 5).map(product => (
-                  <tr key={product.productId} className="border-t border-white/5">
+                {report?.mostProfitableItems.slice(0, 5).map(item => (
+                  <tr key={item.itemKey} className="border-t border-white/5">
                     <td className="py-2 text-white/70 truncate max-w-[140px]">
-                      {product.productName}
+                      {item.itemName}
+                    </td>
+                    <td className="py-2 text-white/40 hidden md:table-cell">
+                      {item.itemType === 'PRODUCT' ? 'Produto' : 'Serviço'}
                     </td>
                     <td className="py-2 text-right text-white/40">
-                      {product.totalQuantitySold}
+                      {item.totalQuantitySold}
                     </td>
                     <td className="py-2 text-right text-white/60 hidden md:table-cell">
-                      {formatCurrency(product.totalRevenue)}
+                      {formatCurrency(item.netRevenue)}
                     </td>
                     <td className="py-2 text-right text-green-400">
-                      {formatCurrency(product.totalProfit)}
+                      {formatCurrency(item.totalProfit)}
                     </td>
                   </tr>
                 ))}

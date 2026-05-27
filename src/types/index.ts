@@ -64,22 +64,20 @@ export interface ExpenseCategory {
   description: string | null
 }
 
-export interface ReportResponse {
-  totalRevenue: number
-  totalExpenses: number
-  estimatedProfit: number
-  averageMargin: number
-  bestSellingProducts: ProductRankingItem[]
-  mostProfitableProducts: ProductRankingItem[]
-  productsBelowMinStock: LowStockItem[]
-}
-
-export interface ProductRankingItem {
-  productId: number
-  productName: string
+export interface SalesItemAnalysis {
+  itemKey: string
+  itemName: string
+  itemType: 'PRODUCT' | 'SERVICE'
+  categoryName: string | null
   totalQuantitySold: number
-  totalRevenue: number
+  grossRevenue: number
+  allocatedDiscount: number
+  netRevenue: number
+  totalCost: number
   totalProfit: number
+  marginPercent: number
+  averageUnitPrice: number
+  profitPerUnit: number
 }
 
 export interface LowStockItem {
@@ -87,6 +85,18 @@ export interface LowStockItem {
   productName: string
   currentStock: number
   minimumStock: number
+}
+
+export interface ReportResponse {
+  totalRevenue: number
+  totalExpenses: number
+  estimatedProfit: number
+  averageMargin: number
+  bestSellingItems: SalesItemAnalysis[]
+  mostProfitableItems: SalesItemAnalysis[]
+  highestMarginItems: SalesItemAnalysis[]
+  fullItemsAnalysis: SalesItemAnalysis[]
+  productsBelowMinStock: LowStockItem[]
 }
 
 export interface RestockSuggestion {
