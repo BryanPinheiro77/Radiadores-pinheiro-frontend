@@ -48,7 +48,7 @@ npm run build
 
 ## Cache e atualização dos dados
 
-Dashboard, produtos, vendas, despesas e suas categorias usam TanStack Query.
+Dashboard, produtos, vendas, despesas, relatórios e categorias usam TanStack Query.
 Os dados ficam em memória durante a navegação: por **1 minuto**, retornar a uma
 consulta já carregada não faz outra requisição. Depois disso, voltar à tela,
 à janela ou à conexão pode buscar uma versão atualizada em segundo plano,
@@ -63,11 +63,11 @@ Gravações bem-sucedidas invalidam os dados relacionados automaticamente:
 
 | Alteração | Consultas invalidadas |
 |---|---|
-| Produto | Produtos (incluindo catálogo de vendas), dashboard |
-| Venda | Vendas, produtos, dashboard |
-| Despesa | Despesas, dashboard |
-| Categoria de produto | Categorias, produtos, vendas, dashboard |
-| Categoria de despesa | Categorias de despesas, despesas, dashboard |
+| Produto | Produtos (incluindo catálogo de vendas), dashboard, relatórios |
+| Venda | Vendas, produtos, dashboard, relatórios |
+| Despesa | Despesas, dashboard, relatórios |
+| Categoria de produto | Categorias, produtos, vendas, dashboard, relatórios |
+| Categoria de despesa | Categorias de despesas, despesas, dashboard, relatórios |
 
 As consultas visíveis são atualizadas; as demais serão revalidadas ao abrir a
 tela. Requisições antigas são canceladas antes da invalidação, para não substituir
@@ -85,6 +85,16 @@ O backend pode reaproveitar separadamente receitas, despesas, análise de vendas
 e estoque: a invalidação do resumo no frontend não exige recalcular cada grupo
 no banco. Ao criar uma venda, a listagem de despesas no frontend permanece no
 cache e o backend preserva seu bloco de despesas.
+
+A tela de relatórios usa uma única requisição a `/api/reports/summary`, em vez
+de quatro chamadas separadas. O relatório é gerado ao clicar em Gerar relatório;
+repetir o mesmo período enquanto o resultado está recente reutiliza os dados.
+Períodos diferentes têm chaves distintas. Alterações relacionadas invalidam os
+relatórios e revalidam o relatório visível em segundo plano. Ao mudar de período,
+o conteúdo anterior permanece visível enquanto a nova consulta termina.
+
+O endpoint consolidado precisa estar publicado no backend antes do deploy desta
+versão do frontend. Os endpoints anteriores continuam disponíveis no backend.
 
 ## Carregamento das telas
 

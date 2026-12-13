@@ -21,11 +21,11 @@ export const queryClient = new QueryClient({
 // Prefixes invalidate every cached page, filter and catalog for the affected resource.
 export function resourcesForMutation(url: string): string[] {
   const path = new URL(url, 'http://api.local').pathname
-  if (/^\/products(?:\/|$)/.test(path)) return ['products', 'dashboard']
-  if (/^\/sales(?:\/|$)/.test(path)) return ['sales', 'products', 'dashboard']
-  if (/^\/categories(?:\/|$)/.test(path)) return ['categories', 'products', 'sales', 'dashboard']
-  if (/^\/api\/expenses(?:\/|$)/.test(path)) return ['expenses', 'dashboard']
-  if (/^\/api\/expense-categories(?:\/|$)/.test(path)) return ['expense-categories', 'expenses', 'dashboard']
+  if (/^\/products(?:\/|$)/.test(path)) return ['products', 'dashboard', 'reports']
+  if (/^\/sales(?:\/|$)/.test(path)) return ['sales', 'products', 'dashboard', 'reports']
+  if (/^\/categories(?:\/|$)/.test(path)) return ['categories', 'products', 'sales', 'dashboard', 'reports']
+  if (/^\/api\/expenses(?:\/|$)/.test(path)) return ['expenses', 'dashboard', 'reports']
+  if (/^\/api\/expense-categories(?:\/|$)/.test(path)) return ['expense-categories', 'expenses', 'dashboard', 'reports']
   return []
 }
 

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import api from '../api/axios'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { reportOptions } from '../cache/queries'
+import { queryClient } from '../cache/queryClient'
 import { ReportSkeleton } from '../components/LoadingSkeleton'
-import type { ReportResponse } from '../types'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Cell
@@ -16,22 +17,6 @@ function formatPercent(value: number) {
 }
 
 type Period = 'today' | 'week' | 'month' | 'custom'
-
-interface CategoryRevenue {
-  categoryName: string
-  totalRevenue: number
-}
-
-interface CategoryExpense {
-  categoryName: string
-  totalExpenses: number
-}
-
-interface CategoryProfit {
-  categoryName: string
-  totalRevenue: number
-  totalProfit: number
-}
 
 function getPeriodDates(period: Period, customStart: string, customEnd: string) {
   const today = new Date()
@@ -64,41 +49,33 @@ export default function Relatorios() {
   const [period, setPeriod] = useState<Period>('month')
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
-  const [report, setReport] = useState<ReportResponse | null>(null)
-  const [categoryRevenue, setCategoryRevenue] = useState<CategoryRevenue[]>([])
-  const [categoryExpenses, setCategoryExpenses] = useState<CategoryExpense[]>([])
-  const [categoryProfit, setCategoryProfit] = useState<CategoryProfit[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [requestedPeriod, setRequestedPeriod] = useState<{ start: string; end: string } | null>(null)
+  const [validationError, setValidationError] = useState('')
+  const query = useQuery({
+    ...reportOptions(requestedPeriod?.start ?? '', requestedPeriod?.end ?? ''),
+    enabled: requestedPeriod !== null,
+    placeholderData: keepPreviousData,
+  })
+  const report = query.data?.report ?? null
+  const categoryRevenue = query.data?.categoryRevenue ?? []
+  const categoryExpenses = query.data?.categoryExpenses ?? []
+  const categoryProfit = query.data?.categoryProfit ?? []
+  const loading = query.isFetching
+  const error = validationError || (query.isError ? 'Erro ao carregar relatório' : '')
 
-  async function fetchReport() {
+  function fetchReport() {
     const { start, end } = getPeriodDates(period, customStart, customEnd)
 
     if (!start || !end) {
-      setError('Informe o período personalizado')
+      setValidationError('Informe o período personalizado')
       return
     }
 
-    setError('')
-    setLoading(true)
-
-    try {
-      const [reportRes, catRevenueRes, catExpensesRes, catProfitRes] = await Promise.all([
-        api.get<ReportResponse>(`/api/reports?start=${start}&end=${end}`),
-        api.get<CategoryRevenue[]>(`/api/reports/category-revenue?start=${start}&end=${end}`),
-        api.get<CategoryExpense[]>(`/api/reports/category-expenses?start=${start}&end=${end}`),
-        api.get<CategoryProfit[]>(`/api/reports/category-profit?start=${start}&end=${end}`),
-      ])
-
-      setReport(reportRes.data)
-      setCategoryRevenue(catRevenueRes.data)
-      setCategoryExpenses(catExpensesRes.data)
-      setCategoryProfit(catProfitRes.data)
-    } catch {
-      setError('Erro ao carregar relatório')
-    } finally {
-      setLoading(false)
-    }
+    setValidationError('')
+    setRequestedPeriod({ start, end })
+    // fetchQuery reuses fresh results and deduplicates the observer's initial request.
+    // Failures are displayed through the query state above.
+    void queryClient.fetchQuery(reportOptions(start, end)).catch(() => {})
   }
 
   const profitableChartData = report?.mostProfitableItems.slice(0, 8).map(item => ({

@@ -17,6 +17,20 @@ export const dashboardOptions = (start: string, end: string) => queryOptions({
   })).data,
 })
 
+export interface ReportSummary {
+  report: ReportResponse
+  categoryRevenue: { categoryName: string; totalRevenue: number }[]
+  categoryExpenses: { categoryName: string; totalExpenses: number }[]
+  categoryProfit: { categoryName: string; totalRevenue: number; totalProfit: number }[]
+}
+
+export const reportOptions = (start: string, end: string) => queryOptions({
+  queryKey: ['reports', start, end],
+  queryFn: async ({ signal }) => (await api.get<ReportSummary>('/api/reports/summary', {
+    params: { start, end }, signal,
+  })).data,
+})
+
 export const categoriesOptions = () => queryOptions({
   queryKey: ['categories'],
   queryFn: async ({ signal }) => (await api.get<Category[]>('/categories', { signal })).data,

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import api from '../api/axios'
 import { queryClient } from './queryClient'
-import { dashboardOptions, productsOptions, salesOptions, expensesOptions, productCatalogOptions, categoriesOptions } from './queries'
+import { dashboardOptions, productsOptions, salesOptions, expensesOptions, productCatalogOptions, categoriesOptions, reportOptions } from './queries'
 
 const product = { id: 1, name: 'Radiador teste', description: null, costPrice: 50, salePrice: 100, stock: 10, minStock: 2, active: true, categoryName: 'Radiadores' }
 const expense = { id: 1, description: 'Aluguel teste', value: 20, date: '2026-12-01', categoryId: 1, categoryName: 'Fixas', notes: null }
@@ -42,6 +42,7 @@ const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
     case '/api/expense-categories': return response(config, [{ id: 1, name: 'Fixas', description: null }])
     case '/restock/orders': return response(config, [])
     case '/api/reports': return response(config, report)
+    case '/api/reports/summary': return response(config, { report, categoryRevenue: [], categoryExpenses: [], categoryProfit: [] })
     case '/api/reports/category-revenue':
     case '/api/reports/category-expenses':
     case '/api/reports/category-profit': return response(config, [])
@@ -111,6 +112,34 @@ describe('cache entre telas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gerar relatório' }))
     expect(screen.queryByRole('status', { name: 'Carregando relatório' })).toBeNull()
     expect(screen.getByText('Lucro estimado')).toBeTruthy()
+  })
+
+  it('gera relatório com uma chamada, reaproveita o período e invalida após despesa', async () => {
+    renderApp('/relatorios')
+    expect(reads('/api/reports/summary')).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar relatório' }))
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Carregando relatório' })).toBeNull())
+    await screen.findByRole('button', { name: 'Gerar relatório' })
+    expect(reads('/api/reports/summary')).toBe(1)
+    expect(reads('/api/reports')).toBe(0)
+    expect(reads('/api/reports/category-revenue')).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar relatório' }))
+    expect(reads('/api/reports/summary')).toBe(1)
+    await act(async () => { await api.post('/api/expenses', {}) })
+    await waitFor(() => expect(reads('/api/reports/summary')).toBe(2))
+    expect(screen.getByText('Lucro estimado')).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Carregando relatório' })).toBeNull()
+  })
+
+  it('separa os relatórios por período', async () => {
+    const first = reportOptions('2026-01-01', '2026-01-31')
+    const second = reportOptions('2026-02-01', '2026-02-28')
+    const data = await queryClient.fetchQuery(first)
+    expect(await queryClient.fetchQuery(first)).toBe(data)
+    await queryClient.fetchQuery(second)
+    expect(reads('/api/reports/summary')).toBe(2)
+    expect(adapter.mock.calls.filter(([config]) => config.url === '/api/reports/summary').map(([config]) => config.params))
+      .toEqual([{ start: '2026-01-01', end: '2026-01-31' }, { start: '2026-02-01', end: '2026-02-28' }])
   })
 
   it('reaproveita as quatro telas ao navegar e carrega catálogo apenas ao abrir nova venda', async () => {
@@ -251,7 +280,7 @@ describe('chaves e invalidação das gravações', () => {
   })
 
   it('invalida vendas, produtos e dashboard após venda, mantendo despesas e categorias', async () => {
-    const options = [dashboardOptions('2026-12-01', '2026-12-31'), productsOptions(0, '', ''), productsOptions(1, '', ''), salesOptions(0), productCatalogOptions(), expensesOptions(0, { start: '', end: '', categoryId: '' }), categoriesOptions()]
+    const options = [dashboardOptions('2026-12-01', '2026-12-31'), productsOptions(0, '', ''), productsOptions(1, '', ''), salesOptions(0), productCatalogOptions(), expensesOptions(0, { start: '', end: '', categoryId: '' }), categoriesOptions(), reportOptions('2026-12-01', '2026-12-31')]
     await Promise.all([
       queryClient.fetchQuery(dashboardOptions('2026-12-01', '2026-12-31')),
       queryClient.fetchQuery(productsOptions(0, '', '')),
@@ -260,10 +289,11 @@ describe('chaves e invalidação das gravações', () => {
       queryClient.fetchQuery(productCatalogOptions()),
       queryClient.fetchQuery(expensesOptions(0, { start: '', end: '', categoryId: '' })),
       queryClient.fetchQuery(categoriesOptions()),
+      queryClient.fetchQuery(reportOptions('2026-12-01', '2026-12-31')),
     ])
     await api.post('/sales', { items: [] })
     for (const option of options) {
-      const shouldInvalidate = ['dashboard', 'products', 'sales'].includes(String(option.queryKey[0]))
+      const shouldInvalidate = ['dashboard', 'products', 'sales', 'reports'].includes(String(option.queryKey[0]))
       expect(queryClient.getQueryState(option.queryKey)?.isInvalidated).toBe(shouldInvalidate)
     }
     expect((await queryClient.fetchQuery(productsOptions(0, '', ''))).content[0].stock).toBe(9)
