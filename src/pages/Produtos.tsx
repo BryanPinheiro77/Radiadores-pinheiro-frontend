@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import api from '../api/axios'
-import type { Product, Category, Page } from '../types'
+import type { Product, Category } from '../types'
+import { categoriesOptions, productsOptions } from '../cache/queries'
+import QueryNotice from '../components/QueryNotice'
 
-const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 400
 
 function Produtos() {
-  const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
   const [categoryFilter, setCategoryFilter] = useState('')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -37,40 +35,12 @@ function Produtos() {
     description: ''
   })
 
-  async function loadProducts(currentPage: number, currentSearch: string, currentCategory: string) {
-    setLoading(true)
-
-    try {
-      const params = new URLSearchParams()
-      params.set('page', String(currentPage))
-      params.set('size', String(PAGE_SIZE))
-      params.set('sort', 'name,asc')
-
-      if (currentSearch.trim()) {
-        params.set('search', currentSearch.trim())
-      }
-
-      if (currentCategory) {
-        params.set('categoryId', currentCategory)
-      }
-
-      const res = await api.get<Page<Product>>(`/products?${params.toString()}`)
-
-      setProducts(res.data.content)
-      setTotalPages(Math.max(1, res.data.totalPages))
-      setPage(res.data.number)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function loadCategories() {
-    api.get<Category[]>('/categories').then(res => setCategories(res.data))
-  }
-
-  useEffect(() => {
-    loadCategories()
-  }, [])
+  const productsQuery = useQuery(productsOptions(page, debouncedSearch, categoryFilter))
+  const categoriesQuery = useQuery(categoriesOptions())
+  const products = productsQuery.data?.content ?? []
+  const categories = categoriesQuery.data ?? []
+  const loading = productsQuery.isPending
+  const totalPages = Math.max(1, productsQuery.data?.totalPages ?? 1)
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -79,10 +49,6 @@ function Produtos() {
 
     return () => clearTimeout(timeout)
   }, [search])
-
-  useEffect(() => {
-    loadProducts(page, debouncedSearch, categoryFilter)
-  }, [page, debouncedSearch, categoryFilter])
 
   function openCreate() {
     setEditing(null)
@@ -141,7 +107,6 @@ function Produtos() {
       }
 
       setShowModal(false)
-      await loadProducts(page, debouncedSearch, categoryFilter)
     } finally {
       setSubmitting(false)
     }
@@ -149,7 +114,6 @@ function Produtos() {
 
   async function handleToggle(id: number) {
     await api.patch(`/products/${id}/toggle-active`)
-    await loadProducts(page, debouncedSearch, categoryFilter)
   }
 
   async function handleDelete(id: number) {
@@ -161,10 +125,7 @@ function Produtos() {
 
     if (isLastItemOnPage) {
       setPage(prev => prev - 1)
-      return
     }
-
-    await loadProducts(page, debouncedSearch, categoryFilter)
   }
 
   async function handleCategorySubmit(e: React.FormEvent) {
@@ -182,8 +143,6 @@ function Produtos() {
 
       setCategoryForm({ name: '', description: '' })
       setEditingCategory(null)
-      loadCategories()
-      await loadProducts(page, debouncedSearch, categoryFilter)
     } finally {
       setSubmittingCategory(false)
     }
@@ -193,19 +152,17 @@ function Produtos() {
     if (!confirm('Deletar categoria?')) return
 
     await api.delete(`/categories/${id}`)
-    loadCategories()
 
     if (categoryFilter === String(id)) {
       setCategoryFilter('')
       setPage(0)
-      return
     }
-
-    await loadProducts(page, debouncedSearch, categoryFilter)
   }
 
   return (
     <div className="flex flex-col gap-4">
+      <QueryNotice isError={productsQuery.isError} isFetching={productsQuery.isFetching} hasData={!!productsQuery.data} onRetry={() => { void productsQuery.refetch() }} />
+      {categoriesQuery.isError && <QueryNotice isError isFetching={categoriesQuery.isFetching} hasData={!!categoriesQuery.data} onRetry={() => { void categoriesQuery.refetch() }} />}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-white text-lg font-medium">Produtos</h1>

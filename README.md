@@ -11,10 +11,11 @@ Interface web do sistema de gestão operacional da oficina Radiadores Pinheiro.
 - Recharts
 - Axios
 - React Router DOM
+- TanStack Query (cache de dados da API)
 
 ## Pré-requisitos
 
-- Node.js 18+
+- Node.js 22.22.2+ (linha 22), 24.15+ (linha 24), ou 26+, compatível com as ferramentas de teste
 - npm
 
 ## Instalação
@@ -44,6 +45,52 @@ Acessa em `http://localhost:5173`
 ```bash
 npm run build
 ```
+
+## Cache e atualização dos dados
+
+Dashboard, produtos, vendas, despesas e suas categorias usam TanStack Query.
+Os dados ficam em memória durante a navegação: por **1 minuto**, retornar a uma
+consulta já carregada não faz outra requisição. Depois disso, voltar à tela,
+à janela ou à conexão pode buscar uma versão atualizada em segundo plano,
+mantendo os dados anteriores visíveis. Consultas sem uso são removidas após
+**15 minutos**. Recarregar a página começa um cache novo.
+
+As chaves separam páginas, ordenação, busca, categoria e período. A busca por
+descrição de despesas continua limitada à página carregada e não faz outra
+requisição. Os filtros de período e categoria são aplicados pelo botão Filtrar.
+
+Gravações bem-sucedidas invalidam os dados relacionados automaticamente:
+
+| Alteração | Consultas invalidadas |
+|---|---|
+| Produto | Produtos (incluindo catálogo de vendas), dashboard |
+| Venda | Vendas, produtos, dashboard |
+| Despesa | Despesas, dashboard |
+| Categoria de produto | Categorias, produtos, vendas, dashboard |
+| Categoria de despesa | Categorias de despesas, despesas, dashboard |
+
+As consultas visíveis são atualizadas; as demais serão revalidadas ao abrir a
+tela. Requisições antigas são canceladas antes da invalidação, para não substituir
+dados novos por uma resposta anterior à gravação. Falhas de gravação preservam o
+cache. Em vendas, o catálogo completo de produtos só é carregado ao abrir Nova
+venda e pode ser reutilizado ao reabrir o formulário.
+
+O cache é limpo no login, logout, expiração do token e quando outra aba altera a
+sessão. Os dados da API não são persistidos no armazenamento do navegador.
+Não há atualização em tempo real entre usuários: a revalidação em segundo plano
+é o mecanismo para buscar alterações feitas fora desta aba.
+
+## Verificação
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+Os testes usam uma API simulada e verificam navegação com reaproveitamento de
+dados, filtros e paginação, carregamento sob demanda do catálogo, revalidação ao
+retornar à janela, falhas, invalidação após gravações e isolamento entre sessões.
 
 ## Deploy
 

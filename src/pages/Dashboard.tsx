@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import api from '../api/axios'
-import type { ReportResponse } from '../types'
+import { useQuery } from '@tanstack/react-query'
+import { dashboardOptions } from '../cache/queries'
+import QueryNotice from '../components/QueryNotice'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 function formatCurrency(value: number) {
@@ -11,38 +11,13 @@ function formatPercent(value: number) {
   return value.toFixed(1) + '%'
 }
 
-interface MonthlyChartPoint {
-  mes: string
-  faturamento: number
-  despesas: number
-}
-
-interface DashboardSummaryResponse {
-  currentMonthReport: ReportResponse
-  totalRevenue: number
-  totalExpenses: number
-  balance: number
-  monthlyChart: MonthlyChartPoint[]
-}
-
 export default function Dashboard() {
-  const [data, setData] = useState<DashboardSummaryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
   const today = new Date()
   const start = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
   const end = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0]
 
-  useEffect(() => {
-    setLoading(true)
-    setError('')
-
-    api.get<DashboardSummaryResponse>(`/api/dashboard/summary?start=${start}&end=${end}`)
-      .then(res => setData(res.data))
-      .catch(() => setError('Erro ao carregar dashboard'))
-      .finally(() => setLoading(false))
-  }, [start, end])
+  const query = useQuery(dashboardOptions(start, end))
+  const { data, isPending: loading } = query
 
   const report = data?.currentMonthReport ?? null
   const saldoMes = (report?.totalRevenue ?? 0) - (report?.totalExpenses ?? 0)
@@ -55,16 +30,17 @@ export default function Dashboard() {
     )
   }
 
-  if (error) {
+  if (query.isError && !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-red-400 text-sm">{error}</div>
+        <QueryNotice isError isFetching={query.isFetching} hasData={false} onRetry={() => { void query.refetch() }} />
       </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <QueryNotice isError={query.isError} isFetching={query.isFetching} hasData={!!data} onRetry={() => { void query.refetch() }} />
       <div>
         <h1 className="text-white text-lg font-medium">Dashboard</h1>
         <p className="text-white/30 text-sm mt-0.5">Mês atual</p>

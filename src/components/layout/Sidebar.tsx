@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import logo from '../../assets/logo-radiadores.jpg'
+import { queryClient } from '../../cache/queryClient'
 
 const navItems = [
   { section: 'Principal', items: [
@@ -26,6 +27,7 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
   const navigate = useNavigate()
 
   function handleLogout() {
+    queryClient.clear()
     localStorage.removeItem('token')
     navigate('/login')
   }
