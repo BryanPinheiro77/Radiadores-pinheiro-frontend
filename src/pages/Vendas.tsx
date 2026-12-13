@@ -1,6 +1,11 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import api from '../api/axios'
-import type { Sale, Product, Category, Page } from '../types'
+import type { Category, Product, Sale } from '../types'
+import { categoriesOptions, productCatalogOptions, salesOptions } from '../cache/queries'
+import QueryNotice from '../components/QueryNotice'
+
+const EMPTY_PRODUCTS: Product[] = []
 
 function formatCurrency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -45,13 +50,7 @@ interface SaleItemForm {
 }
 
 function Vendas() {
-  const [sales, setSales] = useState<Sale[]>([])
-  const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadingProducts, setLoadingProducts] = useState(true)
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
   const [expandedSale, setExpandedSale] = useState<number | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -77,62 +76,15 @@ function Vendas() {
     }
   ])
 
-  async function loadAllProducts() {
-    setLoadingProducts(true)
-
-    try {
-      const pageSize = 50
-      let currentPage = 0
-      let totalPagesLocal = 1
-      const all: Product[] = []
-
-      while (currentPage < totalPagesLocal) {
-        const res = await api.get<Page<Product>>(
-          `/products?page=${currentPage}&size=${pageSize}&sort=name,asc`
-        )
-
-        all.push(...res.data.content)
-        totalPagesLocal = res.data.totalPages
-        currentPage++
-      }
-
-      const unique = Array.from(
-        new Map(all.map(product => [product.id, product])).values()
-      )
-
-      unique.sort((a, b) =>
-        a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
-      )
-
-      setProducts(unique)
-    } catch {
-      setProducts([])
-    } finally {
-      setLoadingProducts(false)
-    }
-  }
-
-  function loadSales() {
-    setLoading(true)
-    api.get<Page<Sale>>(`/sales?page=${page}&size=20&sort=saleDate,desc`)
-      .then(res => {
-        setSales(res.data.content)
-        setTotalPages(res.data.totalPages)
-      })
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    loadSales()
-  }, [page])
-
-  useEffect(() => {
-    loadAllProducts()
-
-    api.get<Category[]>('/categories')
-      .then(res => setCategories(res.data))
-      .catch(() => setCategories([]))
-  }, [])
+  const salesQuery = useQuery(salesOptions(page))
+  const productsQuery = useQuery({ ...productCatalogOptions(), enabled: showModal })
+  const categoriesQuery = useQuery({ ...categoriesOptions(), enabled: showModal })
+  const sales = salesQuery.data?.content ?? []
+  const products = productsQuery.data ?? EMPTY_PRODUCTS
+  const categories = categoriesQuery.data ?? []
+  const loading = salesQuery.isPending
+  const loadingProducts = productsQuery.isPending
+  const totalPages = Math.max(1, salesQuery.data?.totalPages ?? 1)
 
   const serviceProducts = useMemo(
     () => products.filter(p => p.active && isServiceProduct(p)),
@@ -283,7 +235,6 @@ function Vendas() {
           linkedServiceProductId: ''
         }
       ])
-      loadSales()
     } finally {
       setSubmitting(false)
     }
@@ -292,11 +243,12 @@ function Vendas() {
   async function handleDelete(id: number) {
     if (!confirm('Deletar venda? O estoque será restaurado.')) return
     await api.delete(`/sales/${id}`)
-    loadSales()
+    if (sales.length === 1 && page > 0) setPage(page - 1)
   }
 
   return (
     <div className="flex flex-col gap-4">
+      <QueryNotice isError={salesQuery.isError} isFetching={salesQuery.isFetching} hasData={!!salesQuery.data} onRetry={() => { void salesQuery.refetch() }} />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-white text-lg font-medium">Vendas</h1>
@@ -441,6 +393,8 @@ function Vendas() {
         <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center p-3 md:p-4 overflow-y-auto">
           <div className="bg-[#0d0f18] border border-white/10 rounded-xl w-full max-w-3xl p-4 md:p-6 my-4">
             <h2 className="text-white font-medium mb-4">Nova venda</h2>
+            {productsQuery.isError && <QueryNotice isError isFetching={productsQuery.isFetching} hasData={!!productsQuery.data} onRetry={() => { void productsQuery.refetch() }} />}
+            {categoriesQuery.isError && <QueryNotice isError isFetching={categoriesQuery.isFetching} hasData={!!categoriesQuery.data} onRetry={() => { void categoriesQuery.refetch() }} />}
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <input

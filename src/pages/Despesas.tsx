@@ -1,39 +1,21 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import api from '../api/axios'
-import type { Page } from '../types'
-
-interface ExpenseCategory {
-  id: number
-  name: string
-  description: string
-}
-
-interface Expense {
-  id: number
-  description: string
-  value: number
-  date: string
-  categoryId: number
-  categoryName: string
-  notes: string
-  expenseType?: string
-  totalInstallments?: number
-  currentInstallment?: number
-}
+import type { Expense, ExpenseCategory } from '../types'
+import { expenseCategoriesOptions, expensesOptions } from '../cache/queries'
+import type { ExpenseFilters } from '../cache/queries'
+import QueryNotice from '../components/QueryNotice'
 
 function formatCurrency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
 export default function Despesas() {
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [categories, setCategories] = useState<ExpenseCategory[]>([])
-  const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
   const [filterCategory, setFilterCategory] = useState('')
   const [filterStart, setFilterStart] = useState('')
   const [filterEnd, setFilterEnd] = useState('')
+  const [appliedFilters, setAppliedFilters] = useState<ExpenseFilters>({ start: '', end: '', categoryId: '' })
   const [search, setSearch] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [showCategoryModal, setShowCategoryModal] = useState(false)
@@ -52,52 +34,14 @@ export default function Despesas() {
   })
   const [categoryForm, setCategoryForm] = useState({ name: '', description: '' })
 
-  useEffect(() => {
-    fetchCategories()
-  }, [])
-
-  useEffect(() => {
-    fetchExpenses()
-  }, [page])
-
-  function fetchExpenses() {
-    setLoading(true)
-
-    let url = '/api/expenses'
-    const params = new URLSearchParams()
-
-    if (filterStart) params.set('start', filterStart)
-    if (filterEnd) params.set('end', filterEnd)
-    if (filterCategory) params.set('categoryId', filterCategory)
-
-    params.set('page', String(page))
-    params.set('size', '50')
-    params.set('sort', 'date,desc')
-
-    if (filterStart || filterEnd || filterCategory) {
-      url = '/api/expenses/filter'
-    }
-
-    api.get<Page<Expense>>(`${url}?${params.toString()}`)
-      .then(res => {
-        let list = res.data.content
-
-        if (search.trim()) {
-          list = list.filter(e =>
-            e.description.toLowerCase().includes(search.toLowerCase())
-          )
-        }
-
-        setExpenses(list)
-        setTotalPages(res.data.totalPages)
-      })
-      .finally(() => setLoading(false))
-  }
-
-  function fetchCategories() {
-    api.get<ExpenseCategory[]>('/api/expense-categories')
-      .then(res => setCategories(res.data))
-  }
+  const expensesQuery = useQuery(expensesOptions(page, appliedFilters))
+  const categoriesQuery = useQuery(expenseCategoriesOptions())
+  // Description search remains local to the fetched page, without another HTTP request.
+  const expenses = (expensesQuery.data?.content ?? []).filter(expense =>
+    expense.description.toLowerCase().includes(search.trim().toLowerCase()))
+  const categories = categoriesQuery.data ?? []
+  const loading = expensesQuery.isPending
+  const totalPages = Math.max(1, expensesQuery.data?.totalPages ?? 1)
 
   function openCreate() {
     setEditing(null)
@@ -153,7 +97,6 @@ export default function Despesas() {
       }
 
       setShowModal(false)
-      fetchExpenses()
     } finally {
       setSubmitting(false)
     }
@@ -162,7 +105,7 @@ export default function Despesas() {
   async function handleDelete(id: number) {
     if (!confirm('Deletar despesa?')) return
     await api.delete(`/api/expenses/${id}`)
-    fetchExpenses()
+    if (expensesQuery.data?.content.length === 1 && page > 0) setPage(page - 1)
   }
 
   async function handleCategorySubmit(ev: React.FormEvent) {
@@ -180,7 +123,6 @@ export default function Despesas() {
 
       setCategoryForm({ name: '', description: '' })
       setEditingCategory(null)
-      fetchCategories()
     } finally {
       setSubmittingCategory(false)
     }
@@ -189,7 +131,11 @@ export default function Despesas() {
   async function handleDeleteCategory(id: number) {
     if (!confirm('Deletar categoria?')) return
     await api.delete(`/api/expense-categories/${id}`)
-    fetchCategories()
+    if (filterCategory === String(id)) setFilterCategory('')
+    if (appliedFilters.categoryId === String(id)) {
+      setAppliedFilters(filters => ({ ...filters, categoryId: '' }))
+      setPage(0)
+    }
   }
 
   const total = expenses.reduce((sum, e) => sum + e.value, 0)
@@ -204,6 +150,8 @@ export default function Despesas() {
 
   return (
     <div className="flex flex-col gap-4">
+      <QueryNotice isError={expensesQuery.isError} isFetching={expensesQuery.isFetching} hasData={!!expensesQuery.data} onRetry={() => { void expensesQuery.refetch() }} />
+      {categoriesQuery.isError && <QueryNotice isError isFetching={categoriesQuery.isFetching} hasData={!!categoriesQuery.data} onRetry={() => { void categoriesQuery.refetch() }} />}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-white text-lg font-medium">Despesas</h1>
@@ -265,7 +213,7 @@ export default function Despesas() {
         <button
           onClick={() => {
             setPage(0)
-            fetchExpenses()
+            setAppliedFilters({ start: filterStart, end: filterEnd, categoryId: filterCategory })
           }}
           className="bg-[#0d0f18] border border-white/10 text-white/60 hover:text-white text-sm px-4 py-2 rounded-lg transition-colors"
         >

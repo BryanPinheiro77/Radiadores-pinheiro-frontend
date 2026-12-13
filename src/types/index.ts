@@ -56,6 +56,9 @@ export interface Expense {
   categoryId: number
   categoryName: string
   notes: string | null
+  expenseType?: string
+  totalInstallments?: number
+  currentInstallment?: number
 }
 
 export interface ExpenseCategory {

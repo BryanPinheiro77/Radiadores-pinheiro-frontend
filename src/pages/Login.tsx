@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../api/axios'
 import type { LoginResponse } from '../types'
 import logo from '../assets/logo-radiadores.jpg'
+import { queryClient } from '../cache/queryClient'
 
 function Login() {
   const navigate = useNavigate()
@@ -18,6 +19,7 @@ function Login() {
 
     try {
       const { data } = await api.post<LoginResponse>('/auth/login', { login, password })
+      queryClient.clear()
       localStorage.setItem('token', data.token)
       navigate('/dashboard')
     } catch {
