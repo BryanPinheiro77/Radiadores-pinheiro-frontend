@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import api from '../api/axios'
+import { ReportSkeleton } from '../components/LoadingSkeleton'
 import type { ReportResponse } from '../types'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -520,6 +521,7 @@ export default function Relatorios() {
         </>
       )}
 
+      {!report && loading && <ReportSkeleton />}
       {!report && !loading && (
         <div className="flex items-center justify-center h-48 text-white/20 text-sm">
           Selecione um período e clique em &quot;Gerar relatório&quot;

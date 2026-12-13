@@ -5,6 +5,7 @@ import type { Expense, ExpenseCategory } from '../types'
 import { expenseCategoriesOptions, expensesOptions } from '../cache/queries'
 import type { ExpenseFilters } from '../cache/queries'
 import QueryNotice from '../components/QueryNotice'
+import { SkeletonBlock, TableSkeleton } from '../components/LoadingSkeleton'
 
 function formatCurrency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -236,12 +237,12 @@ export default function Despesas() {
 
       <div className="bg-[#0d0f18] border border-white/10 rounded-xl p-4 flex items-center justify-between">
         <span className="text-white/40 text-sm">Total na página</span>
-        <span className="text-red-400 text-xl font-medium">{formatCurrency(total)}</span>
+        <span className="text-red-400 text-xl font-medium">{loading ? <SkeletonBlock className="h-7 w-32" /> : formatCurrency(total)}</span>
       </div>
 
       <div className="bg-[#0d0f18] border border-white/10 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-32 text-white/30 text-sm">Carregando...</div>
+          <TableSkeleton label="Carregando despesas" />
         ) : expenses.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-white/30 text-sm">Nenhuma despesa encontrada</div>
         ) : (

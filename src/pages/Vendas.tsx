@@ -4,6 +4,7 @@ import api from '../api/axios'
 import type { Category, Product, Sale } from '../types'
 import { categoriesOptions, productCatalogOptions, salesOptions } from '../cache/queries'
 import QueryNotice from '../components/QueryNotice'
+import { ListSkeleton, TableSkeleton } from '../components/LoadingSkeleton'
 
 const EMPTY_PRODUCTS: Product[] = []
 
@@ -264,7 +265,7 @@ function Vendas() {
 
       <div className="bg-[#0d0f18] border border-white/10 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-32 text-white/30 text-sm">Carregando...</div>
+          <TableSkeleton label="Carregando vendas" />
         ) : sales.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-white/30 text-sm">Nenhuma venda encontrada</div>
         ) : (
@@ -477,7 +478,7 @@ function Vendas() {
                           {item.itemType === 'PRODUCT' && item.description && !item.productId && (
                             <div className="absolute top-[60px] left-0 right-0 bg-[#13151f] border border-white/10 rounded-lg z-20 max-h-44 overflow-y-auto shadow-lg">
                               {loadingProducts ? (
-                                <p className="text-white/30 text-xs px-3 py-2">Carregando produtos...</p>
+                                <ListSkeleton label="Carregando produtos para venda" />
                               ) : productSuggestions.length === 0 ? (
                                 <p className="text-white/30 text-xs px-3 py-2">Nenhum produto encontrado</p>
                               ) : (
@@ -501,7 +502,7 @@ function Vendas() {
                           {item.itemType === 'SERVICE' && item.description && !item.linkedServiceProductId && (
                             <div className="absolute top-[60px] left-0 right-0 bg-[#13151f] border border-white/10 rounded-lg z-20 max-h-44 overflow-y-auto shadow-lg">
                               {loadingProducts ? (
-                                <p className="text-white/30 text-xs px-3 py-2">Carregando serviços...</p>
+                                <ListSkeleton label="Carregando serviços" />
                               ) : serviceSuggestions.length === 0 ? (
                                 <p className="text-white/30 text-xs px-3 py-2">
                                   Nenhum serviço cadastrado encontrado. Você pode continuar preenchendo manualmente.

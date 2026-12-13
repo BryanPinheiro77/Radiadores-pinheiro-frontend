@@ -4,6 +4,7 @@ import api from '../api/axios'
 import type { Product, Category } from '../types'
 import { categoriesOptions, productsOptions } from '../cache/queries'
 import QueryNotice from '../components/QueryNotice'
+import { TableSkeleton } from '../components/LoadingSkeleton'
 
 const SEARCH_DEBOUNCE_MS = 400
 
@@ -216,9 +217,7 @@ function Produtos() {
 
       <div className="bg-[#0d0f18] border border-white/10 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-32 text-white/30 text-sm">
-            Carregando...
-          </div>
+          <TableSkeleton columns={7} label="Carregando produtos" />
         ) : products.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-white/30 text-sm">
             Nenhum produto encontrado

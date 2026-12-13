@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { dashboardOptions } from '../cache/queries'
 import QueryNotice from '../components/QueryNotice'
+import { DashboardSkeleton } from '../components/LoadingSkeleton'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 function formatCurrency(value: number) {
@@ -23,11 +24,7 @@ export default function Dashboard() {
   const saldoMes = (report?.totalRevenue ?? 0) - (report?.totalExpenses ?? 0)
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-white/30 text-sm">Carregando...</div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (query.isError && !data) {
