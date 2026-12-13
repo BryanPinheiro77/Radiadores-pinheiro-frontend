@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios'
+import { ListSkeleton } from '../components/LoadingSkeleton'
 import type { Category, Product, Page } from '../types'
 
 interface RestockSuggestion {
@@ -327,7 +328,7 @@ export default function Reposicao() {
 
                 <div className="max-h-56 overflow-y-auto">
                   {loadingProducts ? (
-                    <p className="text-white/30 text-xs px-3 py-2">Carregando produtos...</p>
+                    <ListSkeleton label="Carregando produtos para reposição" />
                   ) : filteredProducts.length === 0 ? (
                     <p className="text-white/30 text-xs px-3 py-2">
                       Nenhum produto encontrado
@@ -353,7 +354,7 @@ export default function Reposicao() {
           </div>
         </div>
 
-        {orderItems.length > 0 ? (
+        {loading && orderItems.length === 0 ? <ListSkeleton label="Carregando sugestões de reposição" /> : orderItems.length > 0 ? (
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
@@ -464,10 +465,8 @@ export default function Reposicao() {
           <h2 className="text-white/60 text-sm font-medium">Histórico de pedidos</h2>
         </div>
 
-        {loadingOrders ? (
-          <div className="flex items-center justify-center h-24 text-white/30 text-sm">
-            Carregando...
-          </div>
+        {loadingOrders && orders.length === 0 ? (
+          <ListSkeleton label="Carregando pedidos de reposição" />
         ) : orders.length === 0 ? (
           <div className="flex items-center justify-center h-24 text-white/30 text-sm">
             Nenhum pedido gerado ainda

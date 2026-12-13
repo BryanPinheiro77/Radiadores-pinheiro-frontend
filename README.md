@@ -80,6 +80,23 @@ sessão. Os dados da API não são persistidos no armazenamento do navegador.
 Não há atualização em tempo real entre usuários: a revalidação em segundo plano
 é o mecanismo para buscar alterações feitas fora desta aba.
 
+Todos os cards do dashboard continuam vindo da mesma requisição de resumo.
+O backend pode reaproveitar separadamente receitas, despesas, análise de vendas
+e estoque: a invalidação do resumo no frontend não exige recalcular cada grupo
+no banco. Ao criar uma venda, a listagem de despesas no frontend permanece no
+cache e o backend preserva seu bloco de despesas.
+
+## Carregamento das telas
+
+Dashboard, produtos, vendas, despesas, reposição e relatórios exibem skeletons
+com o formato de seus cards e listas enquanto aguardam dados pela primeira vez.
+Eles não exibem valores financeiros zerados como se já fossem resultados.
+As atualizações em segundo plano mantêm o conteúdo já carregado visível.
+
+Os skeletons possuem indicação acessível de carregamento e só animam quando o
+navegador não sinaliza preferência por movimento reduzido. Eles não fazem
+requisições adicionais e não introduzem um tempo mínimo de espera.
+
 ## Verificação
 
 ```bash

@@ -32,7 +32,7 @@ const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
     stock = 9
     return response(config, { token: 'new-session' })
   }
-  switch (config.url) {
+  switch (config.url?.split('?')[0]) {
     case '/api/dashboard/summary': return response(config, { currentMonthReport: report, totalRevenue: 100, totalExpenses: 20, balance: 80, monthlyChart: [] })
     case '/products': return response(config, page([{ ...product, stock }], config.params?.page ?? 0))
     case '/categories': return response(config, [{ id: 1, name: 'Radiadores', description: null }])
@@ -40,6 +40,11 @@ const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
     case '/api/expenses':
     case '/api/expenses/filter': return response(config, page([{ ...expense, id: Number(config.params?.categoryId) || 1 }], config.params?.page ?? 0))
     case '/api/expense-categories': return response(config, [{ id: 1, name: 'Fixas', description: null }])
+    case '/restock/orders': return response(config, [])
+    case '/api/reports': return response(config, report)
+    case '/api/reports/category-revenue':
+    case '/api/reports/category-expenses':
+    case '/api/reports/category-profit': return response(config, [])
     default: throw new Error(`Unexpected request: ${config.method} ${config.url}`)
   }
 })
@@ -73,6 +78,41 @@ afterEach(() => {
 })
 
 describe('cache entre telas', () => {
+  it.each([
+    ['/dashboard', 'Carregando dashboard'],
+    ['/produtos', 'Carregando produtos'],
+    ['/vendas', 'Carregando vendas'],
+    ['/despesas', 'Carregando despesas'],
+    ['/reposicao', 'Carregando pedidos de reposição'],
+  ])('exibe skeleton acessível durante a primeira busca em %s', async (path, label) => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const handler = adapter.getMockImplementation()!
+    adapter.mockImplementation(async config => { await pending; return handler(config) })
+    renderApp(path)
+    expect(screen.getByRole('status', { name: label }).getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByText('R$ 0,00')).toBeNull()
+    await act(async () => { release() })
+    await waitFor(() => expect(screen.queryByRole('status', { name: label })).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('mostra skeleton apenas na geração inicial do relatório', async () => {
+    renderApp('/relatorios')
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const handler = adapter.getMockImplementation()!
+    adapter.mockImplementation(async config => { await pending; return handler(config) })
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar relatório' }))
+    expect(screen.getByRole('status', { name: 'Carregando relatório' })).toBeTruthy()
+    await act(async () => { release() })
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Carregando relatório' })).toBeNull())
+    expect(screen.getByText('Lucro estimado')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar relatório' }))
+    expect(screen.queryByRole('status', { name: 'Carregando relatório' })).toBeNull()
+    expect(screen.getByText('Lucro estimado')).toBeTruthy()
+  })
+
   it('reaproveita as quatro telas ao navegar e carrega catálogo apenas ao abrir nova venda', async () => {
     renderApp()
     await screen.findByRole('heading', { name: 'Dashboard' })
@@ -108,6 +148,7 @@ describe('cache entre telas', () => {
     await waitFor(() => expect(reads('/products')).toBe(2))
     expect(screen.getByText('Radiador teste')).toBeTruthy()
     expect(screen.queryByText('Carregando...')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Carregando produtos' })).toBeNull()
   })
 
   it('preserva os dados carregados e oferece nova tentativa quando a atualização falha', async () => {
